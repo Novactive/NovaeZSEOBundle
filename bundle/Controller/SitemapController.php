@@ -23,25 +23,26 @@ use Ibexa\Contracts\Core\Variation\VariationHandler;
 use Ibexa\Core\Helper\FieldHelper;
 use Ibexa\Core\MVC\Symfony\Routing\UrlAliasRouter;
 use Novactive\Bundle\eZSEOBundle\Core\Sitemap\QueryFactory;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 class SitemapController extends Controller
 {
     /**
      * How many in a Sitemap.
-     *
-     * @var int
      */
-    public const PACKET_MAX = 1000;
+    public const int PACKET_MAX = 1000;
 
     public function __construct(
         protected readonly FieldHelper $fieldHelper,
         protected readonly VariationHandler $imageVariationService,
+        private readonly ?LoggerInterface $logger = null,
     ) {
     }
 
-    #[\Symfony\Component\Routing\Attribute\Route(
+    #[Route(
         path: '/sitemap.xml',
         name: '_novaseo_sitemap_index',
         methods: ['GET']
@@ -81,7 +82,7 @@ class SitemapController extends Controller
         return $response;
     }
 
-    #[\Symfony\Component\Routing\Attribute\Route(
+    #[Route(
         path: '/sitemap-{page}.xml',
         name: '_novaseo_sitemap_page',
         requirements: ['page' => '\d+'],
@@ -126,13 +127,13 @@ class SitemapController extends Controller
                     UrlGeneratorInterface::ABSOLUTE_URL
                 );
             } catch (Exception $exception) {
-                if ($this->has('logger')) {
-                    $this->get('logger')->error('NovaeZSEO: '.$exception->getMessage());
-                }
+                $this->logger?->error('NovaeZSEO: '.$exception->getMessage(), ['exception' => $exception]);
                 continue;
             }
 
-            if (!str_starts_with($url, 'view/content/')) {
+            // Ibexa falls back to its internal content route when a location has no URL alias.
+            $path = parse_url($url, PHP_URL_PATH) ?? '';
+            if (preg_match('~/view/content/[0-9]+/full/1/[0-9]+$~D', $path)) {
                 continue;
             }
 
@@ -195,9 +196,7 @@ class SitemapController extends Controller
                     UrlGeneratorInterface::ABSOLUTE_URL
                 );
             } catch (Exception $exception) {
-                if ($this->has('logger')) {
-                    $this->get('logger')->error('NovaeZSEO: '.$exception->getMessage());
-                }
+                $this->logger?->error('NovaeZSEO: '.$exception->getMessage(), ['exception' => $exception]);
                 continue;
             }
 
