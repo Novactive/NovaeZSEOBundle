@@ -14,6 +14,8 @@ namespace Novactive\Bundle\eZSEOBundle\Controller;
 
 use DateTime;
 use DOMDocument;
+use DOMElement;
+use Exception;
 use Ibexa\Bundle\Core\Controller;
 use Ibexa\Contracts\Core\Repository\Values\Content\Location;
 use Ibexa\Contracts\Core\Repository\Values\Content\Search\SearchResult;
@@ -108,7 +110,7 @@ class SitemapController extends Controller
     /**
      * Fill a sitemap.
      */
-    protected function fillSitemap(DOMDocument $sitemap, \DOMElement $root, SearchResult $results): void
+    protected function fillSitemap(DOMDocument $sitemap, DOMElement $root, SearchResult $results): void
     {
         foreach ($results->searchHits as $searchHit) {
             /** @var Location $location */
@@ -120,7 +122,7 @@ class SitemapController extends Controller
                     ['locationId' => $location->id],
                     UrlGeneratorInterface::ABSOLUTE_URL
                 );
-            } catch (\Exception $exception) {
+            } catch (Exception $exception) {
                 if ($this->has('logger')) {
                     $this->get('logger')->error('NovaeZSEO: '.$exception->getMessage());
                 }
@@ -177,7 +179,7 @@ class SitemapController extends Controller
     /**
      * Fill the sitemap index.
      */
-    protected function fillSitemapIndex(DOMDocument $sitemap, int $numberOfResults, \DOMElement $root): void
+    protected function fillSitemapIndex(DOMDocument $sitemap, int $numberOfResults, DOMElement $root): void
     {
         $numberOfPage = (int) ceil($numberOfResults / static::PACKET_MAX);
         for ($sitemapNumber = 1; $sitemapNumber <= $numberOfPage; ++$sitemapNumber) {
@@ -189,7 +191,7 @@ class SitemapController extends Controller
                     ['page' => $sitemapNumber],
                     UrlGeneratorInterface::ABSOLUTE_URL
                 );
-            } catch (\Exception $exception) {
+            } catch (Exception $exception) {
                 if ($this->has('logger')) {
                     $this->get('logger')->error('NovaeZSEO: '.$exception->getMessage());
                 }

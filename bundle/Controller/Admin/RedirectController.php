@@ -13,6 +13,7 @@
 namespace Novactive\Bundle\eZSEOBundle\Controller\Admin;
 
 use Doctrine\ORM\EntityManagerInterface;
+use Exception;
 use Ibexa\Contracts\AdminUi\Controller\Controller;
 use Ibexa\Contracts\Core\Repository\PermissionResolver;
 use Ibexa\Core\Event\URLWildcardService;
@@ -79,7 +80,7 @@ class RedirectController extends Controller
             try {
                 $urlExists = $urlWildcardService->translate($destination);
                 $errors[] = $translator->trans('nova.redirect.create.exists', ['url' => $destination], 'redirect');
-            } catch (\Exception $e) {
+            } catch (Exception $e) {
                 $e->getMessage();
             }
 
@@ -90,7 +91,7 @@ class RedirectController extends Controller
                     if ($result) {
                         $messages[] = $source.' '.$translator->trans('nova.redirect.create.info', [], 'redirect');
                     }
-                } catch (\Exception $e) {
+                } catch (Exception $e) {
                     $message = explode(':', $e->getMessage());
                     $errors[] = isset($message[1]) ? $source.' '.$message[1] : $e->getMessage();
                     $logger->log(LogLevel::ERROR, $e->getMessage());
@@ -146,7 +147,7 @@ class RedirectController extends Controller
 
                 return new Response(null, 201);
             }
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             $logger->log(LogLevel::ERROR, $e->getMessage());
         }
 
@@ -191,7 +192,7 @@ class RedirectController extends Controller
                             );
                             $session->set('IMPORT_URL', $resultUrlsImported);
                         }
-                    } catch (\Exception $e) {
+                    } catch (Exception $e) {
                         $logger->log(LogLevel::ERROR, $e->getMessage());
                     }
                 } else {

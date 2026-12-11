@@ -182,9 +182,9 @@ class RequestEventListener implements EventSubscriberInterface
     ) {
         $siteaccess = $request->attributes->get('siteaccess');
         if (
-            $prependSiteaccessOnRedirect
-            && $siteaccess instanceof SiteAccess
-            && $siteaccess->matcher instanceof URILexer
+            $prependSiteaccessOnRedirect &&
+            $siteaccess instanceof SiteAccess &&
+            $siteaccess->matcher instanceof URILexer
         ) {
             $destinationUrl = $siteaccess->matcher->analyseLink($destinationUrl);
         }

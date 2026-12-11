@@ -41,7 +41,7 @@ class RedirectImportHistory
     protected $nameFile;
 
     /**
-     * @var \DateTime
+     * @var DateTime
      *
      * @ORM\Column(type="datetime")
      */

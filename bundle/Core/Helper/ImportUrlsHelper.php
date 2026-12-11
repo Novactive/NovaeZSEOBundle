@@ -14,6 +14,7 @@ namespace Novactive\Bundle\eZSEOBundle\Core\Helper;
 
 use DateTime;
 use Doctrine\ORM\EntityManagerInterface;
+use Exception;
 use Ibexa\Contracts\Core\Repository\URLWildcardService;
 use Ibexa\Core\IO\IOService;
 use Novactive\Bundle\eZSEOBundle\Entity\RedirectImportHistory;
@@ -104,9 +105,9 @@ class ImportUrlsHelper
                     $verifResult = $this->checkUrlDestinationExist($destination);
 
                     if (
-                        ('' != $source || '' != $destination)
-                        && ($source != $destination)
-                        && !$verifResult
+                        ('' != $source || '' != $destination) &&
+                        ($source != $destination) &&
+                        !$verifResult
                     ) {
                         // try to save data in table ezurlwildcard
                         $saveResult = $this->saveUrls($filePath, $source, $destination);
@@ -143,7 +144,7 @@ class ImportUrlsHelper
                     $uploadedFileStruct->id = $filename;
                     $this->ioService->createBinaryFile($uploadedFileStruct);
                     $this->fs->remove($filePath);
-                } catch (\Exception $e) {
+                } catch (Exception $e) {
                     $this->logger->log(LogLevel::ERROR, $e->getMessage());
                 }
             }
@@ -165,7 +166,7 @@ class ImportUrlsHelper
 
         try {
             $urlExists = $this->urlWildCardService->translate($destination);
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             $this->logger->log(LogLevel::ERROR, $e->getMessage());
         }
 
@@ -192,7 +193,7 @@ class ImportUrlsHelper
                     "$source;$destination;$msg;$status\n"
                 );
             }
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             $return = [
                 'source' => $source,
                 'destination' => $destination,
@@ -220,7 +221,7 @@ class ImportUrlsHelper
             $redirectImportHistory->setPath($fileLog);
             $this->entityManager->persist($redirectImportHistory);
             $this->entityManager->flush();
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             $this->logger->log(LogLevel::ERROR, $e->getMessage());
         }
     }
@@ -231,7 +232,7 @@ class ImportUrlsHelper
             $file = $this->ioService->loadBinaryFile($log->getPath());
 
             return $this->ioService->getFileContents($file);
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             $this->logger->log(LogLevel::ERROR, $e->getMessage());
         }
 
