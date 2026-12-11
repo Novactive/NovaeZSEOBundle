@@ -18,3 +18,6 @@ nova_ezseo:
                 keywords:
                     label: 'Keywords'
                     default_pattern: ~
+            robots:
+                disallow:
+                    - /admin
