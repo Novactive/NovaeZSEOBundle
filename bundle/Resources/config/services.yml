@@ -44,9 +44,15 @@ services:
     # OTHER SERVICES
     Novactive\Bundle\eZSEOBundle\Controller\:
         resource: '../../Controller'
+        exclude: '../../Controller/Admin'
         tags: ['controller.service_arguments']
         bind:
             $fieldHelper: '@Ibexa\Core\Helper\FieldHelper'
+
+    Novactive\Bundle\eZSEOBundle\Controller\Admin\:
+        resource: '../../Controller/Admin'
+        parent: Ibexa\Contracts\AdminUi\Controller\Controller
+        tags: ['controller.service_arguments']
 
     Novactive\Bundle\eZSEOBundle\Twig\NovaeZSEOExtension:
         calls:
