@@ -303,3 +303,20 @@ Help:
      - Category will be: SEO
 ```
 
+
+
+## Check redirections
+
+Checks over real HTTP that every URL wildcard (redirect) works: 301 status, expected `Location`,
+no chain, no loop, and a destination that answers HTTP 200.
+
+```
+bin/console nova_ezseo:redirect:check --base-url=https://www.site.com --only-failures
+```
+
+Options: `--base-url`, `--max-hops` (5), `--timeout` (10), `--concurrency` (10), `--only-failures`,
+`--output=report.csv` (`-o`, saves all results, `;` separated, regardless of `--only-failures`).
+
+Statuses: `OK`, `CHAIN` (warning), `LOOP`, `WRONG_STATUS`, `WRONG_LOCATION`, `BROKEN_DESTINATION`,
+`HTTP_ERROR`, `SKIPPED` (source contains `*`). Exit code is 1 if any status other than
+`OK`, `CHAIN`, `SKIPPED` is found.

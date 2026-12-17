@@ -18,7 +18,6 @@ use Ibexa\Contracts\ContentForms\Data\Content\FieldData;
 use Ibexa\Contracts\ContentForms\FieldType\FieldValueFormMapperInterface;
 use Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface;
 use Novactive\Bundle\eZSEOBundle\Core\Meta;
-use Novactive\Bundle\eZSEOBundle\Core\MetasConfig;
 use Novactive\Bundle\eZSEOBundle\Form\Type\MetasFieldType;
 use Symfony\Component\Form\Extension\Core\Type\CollectionType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;

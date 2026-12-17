@@ -72,6 +72,12 @@ services:
 
     Novactive\Bundle\eZSEOBundle\Command\AddNovaSEOMetasFieldTypeCommand: ~
 
+    Novactive\Bundle\eZSEOBundle\Command\CheckRedirectsCommand:
+        arguments:
+            $urlWildcardService: '@ibexa.api.service.url_wildcard'
+            $urlAliasService: '@ibexa.api.service.url_alias'
+            $router: '@router'
+
     Novactive\Bundle\eZSEOBundle\Core\Converter\ContentTypesHelper: ~
 
     Novactive\Bundle\eZSEOBundle\Listener\AdminTopMenu:
@@ -97,9 +103,13 @@ services:
 
     Novactive\Bundle\eZSEOBundle\Core\Sitemap\QueryFactory: ~
 
+    Novactive\Bundle\eZSEOBundle\Core\URLWildcard\URLWildcardMatcher:
+        arguments:
+            $wildcardService: '@ibexa.api.service.url_wildcard'
+
     Novactive\Bundle\eZSEOBundle\Listener\RequestEventListener:
         arguments:
-            - '@ibexa.api.service.url_wildcard'
+            - '@Novactive\Bundle\eZSEOBundle\Core\URLWildcard\URLWildcardMatcher'
             - '@ibexa.config.resolver'
             - "@router"
             - '%ibexa.site_access.default%'

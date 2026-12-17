@@ -4,15 +4,10 @@ declare(strict_types=1);
 
 namespace Novactive\Bundle\eZSEOBundle\Listener;
 
-use Ibexa\Contracts\Core\Repository\URLWildcardService;
-use Ibexa\Contracts\Core\Repository\Values\Content\URLWildcard;
-use Ibexa\Contracts\Core\Repository\Values\Content\URLWildcard\Query\Criterion\LogicalOr;
-use Ibexa\Contracts\Core\Repository\Values\Content\URLWildcard\Query\Criterion\SourceUrl;
-use Ibexa\Contracts\Core\Repository\Values\Content\URLWildcard\URLWildcardQuery;
 use Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface;
 use Ibexa\Core\MVC\Symfony\SiteAccess;
 use Ibexa\Core\MVC\Symfony\SiteAccess\URILexer;
-use Novactive\Bundle\eZSEOBundle\Core\Repository\Values\Content\URLWildcard\Query\Criterion\ExactSourceUrl;
+use Novactive\Bundle\eZSEOBundle\Core\URLWildcard\URLWildcardMatcher;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\RedirectResponse;
@@ -24,10 +19,8 @@ use Symfony\Component\Routing\RouterInterface;
 
 class RequestEventListener implements EventSubscriberInterface
 {
-    private const PLACEHOLDERS_REGEXP = '(\{(\d+)\})';
-
     public function __construct(
-        protected URLWildcardService $wildcardService,
+        protected URLWildcardMatcher $matcher,
         protected ConfigResolverInterface $configResolver,
         protected RouterInterface $router,
         protected $defaultSiteAccess,
@@ -50,85 +43,41 @@ class RequestEventListener implements EventSubscriberInterface
 
     public function onKernelRequest(RequestEvent $event)
     {
-        if (HttpKernelInterface::MASTER_REQUEST !== $event->getRequestType()) {
+        if (HttpKernelInterface::MAIN_REQUEST !== $event->getRequestType()) {
             return;
         }
 
         $request = $event->getRequest();
 
-        // Manage full url : http://host.com/uri
-        $requestedPath = $request->getPathInfo();
-        $requestUri = urldecode($request->getRequestUri());
-        $requestedPathFull = $request->getSchemeAndHttpHost().$requestedPath;
-        $requestUriFull = $request->getSchemeAndHttpHost().$requestUri;
-
-        $query = new URLWildcardQuery();
-        $criteria = [
-            new SourceUrl('*'),
-            new ExactSourceUrl($requestUriFull),
-            new ExactSourceUrl($requestUri),
-            new ExactSourceUrl($requestedPathFull),
-            new ExactSourceUrl($requestedPath),
-        ];
-        if (!empty(trim($requestUri, '/ '))) {
-            $criteria[] = new ExactSourceUrl(trim($requestUri, '/ '));
-        }
-        if (!empty(trim($requestedPath, '/ '))) {
-            $criteria[] = new ExactSourceUrl(trim($requestedPath, '/ '));
-        }
-
-        $query->filter = new LogicalOr(
-            $criteria
-        );
-        $query->limit = 100;
-
-        $urlWildcards = $this->wildcardService->findUrlWildcards($query)->items;
-
-        // sort to check exact matches first
-        usort($urlWildcards, function (URLWildcard $urlA, URLWildcard $urlB) {
-            return strpos($urlA->sourceUrl, '*') <=> strpos($urlB->sourceUrl, '*');
-        });
-
-        $urlWildcard = $this->getFirstMatchedUrl(
-            [
-                $requestUriFull,
-                $requestUri,
-                $requestedPathFull,
-                $requestedPath,
-            ],
-            $urlWildcards
-        );
-
-        if (!$urlWildcard) {
+        // Only page requests are redirected. The reverse proxy's own sub-requests (e.g. the user context hash,
+        // sent with the site host) must not be answered by a host wildcard (https://host*).
+        if (!$this->acceptsHtml($request)) {
             return;
         }
 
-        $prependSiteaccessOnRedirect = true;
-        if (
-            0 === strpos($urlWildcard->destinationUrl, 'http://') ||
-            'https://' === substr($urlWildcard->destinationUrl, 0, 8)
-        ) {
-            $destinationUrl = trim($urlWildcard->destinationUrl, '/');
-            $prependSiteaccessOnRedirect = false;
-        } else {
-            $destinationUrl = '/'.trim($urlWildcard->destinationUrl, '/');
+        $match = $this->matcher->matchRequest($request);
+        if (null === $match) {
+            return;
         }
 
-        // In URLAlias terms, "forward" means "redirect".
-        if ($urlWildcard->forward) {
-            $this->onKernelRequestRedirect(
-                $event,
-                $request,
-                $destinationUrl,
-                $prependSiteaccessOnRedirect
-            );
+        if ($match->redirect) {
+            $this->onKernelRequestRedirect($event, $request, $match->destinationUrl, !$match->absolute);
         } else {
-            $this->onKernelRequestForward(
-                $event,
-                $request,
-                $destinationUrl
-            );
+            $this->onKernelRequestForward($event, $request, $match->destinationUrl);
         }
+    }
+
+    /**
+     * No Accept header, or one that accepts HTML (browsers) or anything (curl, crawlers).
+     */
+    private function acceptsHtml(Request $request): bool
+    {
+        $accepted = $request->getAcceptableContentTypes();
+        if ([] === $accepted) {
+            return true;
+        }
+
+        return [] !== array_intersect($accepted, ['text/html', 'application/xhtml+xml', 'text/*', '*/*']);
     }
 
     protected function onKernelRequestForward(RequestEvent $event, Request $request, string $destinationUrl)
@@ -208,72 +157,5 @@ class RequestEventListener implements EventSubscriberInterface
                 ['pathinfo' => $request->getPathInfo()]
             );
         }
-    }
-
-    /**
-     * @param string[]      $needles
-     * @param URLWildcard[] $urlWildcards
-     *
-     * @return \Novactive\Bundle\eZSEOBundle\Core\URLWildcard|null
-     */
-    protected function getFirstMatchedUrl(array $needles, array $urlWildcards): ?URLWildcard
-    {
-        foreach ($needles as $needle) {
-            foreach ($urlWildcards as $urlWildcard) {
-                $uri = $this->match($needle, $urlWildcard);
-                if ($uri) {
-                    return new UrlWildcard(
-                        [
-                                               'id' => $urlWildcard->id,
-                                               'destinationUrl' => $uri,
-                                               'sourceUrl' => $urlWildcard->sourceUrl,
-                                               'forward' => $urlWildcard->forward,
-                                           ]
-                    );
-                }
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * Tests if the given url matches against the given url wildcard.
-     *
-     * if the wildcard matches on the given url this method will return a ready
-     * to use destination url, otherwise this method will return <b>NULL</b>.
-     *
-     * @param array $wildcard
-     */
-    private function match(string $url, URLWildcard $wildcard): ?string
-    {
-        if (preg_match($this->compile($wildcard->sourceUrl), $url, $match)) {
-            return $this->substitute($wildcard->destinationUrl, $match);
-        }
-
-        return null;
-    }
-
-    /**
-     * Compiles the given url pattern into a regular expression.
-     */
-    private function compile(string $sourceUrl): string
-    {
-        return '(^'.str_replace('\\*', '(.*)', preg_quote($sourceUrl)).'$)U';
-    }
-
-    /**
-     * Substitutes all placeholders ({\d}) in the given <b>$destinationUrl</b> with
-     * the values from the given <b>$values</b> array.
-     */
-    private function substitute(string $destinationUrl, array $values): string
-    {
-        preg_match_all(self::PLACEHOLDERS_REGEXP, $destinationUrl, $matches);
-
-        foreach ($matches[1] as $match) {
-            $destinationUrl = str_replace("{{$match}}", $values[$match], $destinationUrl);
-        }
-
-        return $destinationUrl;
     }
 }
